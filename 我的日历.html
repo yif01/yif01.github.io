@@ -1,0 +1,986 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YIF's  day · 日历</title>
+    <style>
+        :root {
+            --bg: #f6f3ef;
+            --card: #fffefb;
+            --text: #3e3640;
+            --text-light: #6b636e;
+            --border: #e0d9cf;
+            --accent: #5b7b94;
+            --accent-light: #e8f0f6;
+            --today-ring: #d4956b;
+            --today-bg: #fdf3e0;
+            --morning-label: #8b9d83;
+            --afternoon-label: #b8956e;
+            --shadow: 0 2px 12px rgba(60, 40, 30, 0.06);
+            --shadow-lg: 0 8px 32px rgba(60, 40, 30, 0.10);
+            --radius: 14px;
+            --radius-sm: 8px;
+            --radius-xs: 5px;
+            --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            --font-serif: 'Georgia', 'Noto Serif SC', 'STSong', 'Songti SC', serif;
+            --font-sans: 'Inter', 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: var(--font-sans);
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 16px;
+            background-image:
+                radial-gradient(ellipse at 20% 20%, #fdf8f2 0%, transparent 60%),
+                radial-gradient(ellipse at 80% 70%, #f7f2ec 0%, transparent 60%);
+        }
+
+        .app-container {
+            width: 100%;
+            max-width: 1500px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        /* 修复日期输入框：点击任意位置即可打开选择器 */
+        input[type="date"] {
+            position: relative;
+        }
+        input[type="date"]::-webkit-calendar-picker-indicator {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            background: var(--card);
+            border-radius: var(--radius);
+            padding: 16px 22px;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border);
+        }
+        .header-left { display: flex; align-items: center; gap: 10px; }
+        .logo-icon {
+            width: 42px; height: 42px; border-radius: 50%;
+            background: linear-gradient(135deg, #d4956b, #c17f5c);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 20px; color: #fff; flex-shrink: 0;
+        }
+        .app-title {
+            font-family: var(--font-serif); font-size: 1.6rem; font-weight: 700;
+            color: #3e3640; letter-spacing: 0.03em; white-space: nowrap;
+        }
+        .header-center { display: flex; align-items: center; gap: 8px; }
+        .month-nav-btn {
+            width: 36px; height: 36px; border-radius: 50%;
+            border: 1.5px solid var(--border); background: #fffefb;
+            cursor: pointer; font-size: 1.1rem; color: var(--text);
+            transition: var(--transition); display: flex; align-items: center; justify-content: center;
+        }
+        .month-nav-btn:hover { background: #f5f0eb; border-color: #c5bdb3; transform: scale(1.04); }
+        .month-display {
+            font-size: 1.3rem; font-weight: 600; min-width: 140px; text-align: center;
+            cursor: pointer; padding: 6px 14px; border-radius: 20px; user-select: none; transition: var(--transition);
+        }
+        .month-display:hover { background: #f8f4ef; }
+        .today-btn {
+            font-size: 0.85rem; padding: 8px 16px; border-radius: 20px;
+            border: 1.5px solid var(--today-ring); background: #fffefb; cursor: pointer;
+            color: var(--today-ring); font-weight: 500; transition: var(--transition); white-space: nowrap;
+        }
+        .today-btn:hover { background: #fdf3e0; }
+        .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .btn-danger {
+            font-size: 0.85rem; padding: 8px 16px; border-radius: 20px;
+            border: 1.5px solid #e0c5c0; background: #fffefb; cursor: pointer;
+            color: #b8706a; font-weight: 500; transition: var(--transition); white-space: nowrap;
+        }
+        .btn-danger:hover { background: #fef5f4; border-color: #c97d75; }
+        .btn-batch-toggle {
+            font-size: 0.9rem; padding: 9px 20px; border-radius: 22px; border: none;
+            background: var(--accent); cursor: pointer; color: #fff; font-weight: 600;
+            transition: var(--transition); white-space: nowrap; letter-spacing: 0.02em;
+            box-shadow: 0 2px 8px rgba(91, 123, 148, 0.25);
+        }
+        .btn-batch-toggle:hover { background: #4d6d85; transform: translateY(-1px); }
+        .btn-batch-toggle.active { background: #c17f5c; }
+
+        .batch-panel {
+            background: var(--card); border-radius: var(--radius); padding: 20px 22px;
+            box-shadow: var(--shadow-lg); border: 1px solid var(--border); display: none;
+            animation: slideDown 0.3s ease;
+        }
+        .batch-panel.visible { display: block; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-12px); } to { opacity: 1; transform: translateY(0); } }
+        .batch-panel h3 { font-family: var(--font-serif); font-size: 1.05rem; margin-bottom: 14px; }
+        .batch-form { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; min-width: 120px; }
+        .form-group label {
+            font-size: 0.8rem; font-weight: 600; color: var(--text-light);
+            letter-spacing: 0.02em; text-transform: uppercase;
+        }
+        .form-group input[type="date"],
+        .form-group input[type="text"],
+        .form-group select {
+            padding: 9px 12px; border-radius: var(--radius-xs); border: 1.5px solid var(--border);
+            font-size: 0.9rem; background: #fffefb; color: var(--text); transition: var(--transition);
+            font-family: var(--font-sans); min-width: 130px;
+        }
+        .form-group input:focus,
+        .form-group select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91,123,148,0.08); }
+        .custom-time-input { display: none; margin-top: 6px; }
+        .custom-time-input.visible { display: block; }
+        .mode-tabs { display: flex; border-radius: 20px; overflow: hidden; border: 1.5px solid var(--border); }
+        .mode-tab {
+            padding: 9px 16px; cursor: pointer; font-size: 0.85rem; font-weight: 500;
+            background: #fffefb; border: none; transition: var(--transition); white-space: nowrap; color: var(--text-light);
+        }
+        .mode-tab:first-child { border-right: 1px solid var(--border); }
+        .mode-tab.active { background: var(--accent); color: #fff; font-weight: 600; }
+        .weekday-checkboxes { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+        .weekday-checkboxes label {
+            display: flex; align-items: center; gap: 3px; font-size: 0.82rem; cursor: pointer;
+            padding: 6px 10px; border-radius: 15px; border: 1.5px solid transparent;
+            background: #faf8f5; color: var(--text-light); transition: var(--transition); user-select: none;
+        }
+        .weekday-checkboxes label:has(input:checked) {
+            background: #e8f0f6; border-color: var(--accent); color: var(--accent); font-weight: 600;
+        }
+        .weekday-checkboxes input { accent-color: var(--accent); }
+        .color-presets { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+        .color-dot {
+            width: 26px; height: 26px; border-radius: 50%; cursor: pointer;
+            border: 2.5px solid transparent; transition: var(--transition); flex-shrink: 0;
+        }
+        .color-dot:hover { transform: scale(1.15); }
+        .color-dot.selected { border-color: #3e3640; box-shadow: 0 0 0 3px rgba(62,54,64,0.12); transform: scale(1.1); }
+        .bold-check { display: flex; align-items: center; gap: 6px; font-size: 0.85rem; font-weight: 500; color: var(--text-light); }
+        .bold-check input { width: 16px; height: 16px; accent-color: var(--accent); }
+        .btn-submit-batch {
+            padding: 10px 22px; border-radius: 22px; border: none; background: #4c8b6b;
+            color: #fff; font-weight: 600; cursor: pointer; font-size: 0.9rem; transition: var(--transition);
+            white-space: nowrap; letter-spacing: 0.02em; box-shadow: 0 2px 8px rgba(76,139,107,0.25); align-self: flex-end;
+        }
+        .btn-submit-batch:hover { background: #3d7357; transform: translateY(-1px); }
+
+        .calendar-wrapper {
+            background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+            border: 1px solid var(--border); overflow-x: auto;
+        }
+        .calendar-grid { display: grid; grid-template-columns: 52px repeat(7, 1fr); min-width: 950px; width: 100%; }
+        .day-header {
+            text-align: center; padding: 13px 6px; font-weight: 700; font-size: 0.9rem;
+            color: var(--text-light); letter-spacing: 0.04em; border-bottom: 2px solid var(--border);
+            background: #fdfcf8; position: sticky; top: 0; z-index: 1; text-transform: uppercase;
+        }
+        .day-header.weekend { color: #c97d75; }
+        .week-col {
+            display: flex; align-items: center; justify-content: center; font-size: 0.75rem;
+            font-weight: 700; color: #b0a89f; border-right: 1px solid #f0ece5;
+            border-bottom: 1px solid #f0ece5; background: #fdfcf9; min-height: 175px; padding: 4px;
+        }
+        .day-cell {
+            min-height: 175px; border-right: 1px solid #f0ece5; border-bottom: 1px solid #f0ece5;
+            padding: 8px 7px; display: flex; flex-direction: column; gap: 4px;
+            transition: var(--transition); position: relative; cursor: default;
+        }
+        .day-cell:nth-child(8n+8) { border-right: none; }
+        .day-cell:hover { background: #fefdfa; }
+        .day-cell.other-month { background: #faf8f4; opacity: 0.55; }
+        .day-cell.today { background: #fefcf7; box-shadow: inset 0 0 0 2px var(--today-ring); }
+        .day-cell.today .day-number {
+            background: var(--today-ring); color: #fff; border-radius: 50%;
+            width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; font-weight: 700;
+        }
+        .day-number-row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 2px; min-height: 22px; }
+        .day-number {
+            font-size: 0.9rem; font-weight: 600; color: #3e3640; width: 28px; height: 28px;
+            display: flex; align-items: center; justify-content: center; border-radius: 50%; transition: var(--transition);
+        }
+        .day-clear-btn {
+            width: 22px; height: 22px; border-radius: 50%; border: none; background: transparent;
+            cursor: pointer; font-size: 0.7rem; color: #c5bdb3; transition: var(--transition);
+            display: flex; align-items: center; justify-content: center; opacity: 0; flex-shrink: 0;
+        }
+        .day-cell:hover .day-clear-btn { opacity: 1; }
+        .day-clear-btn:hover { background: #fce8e6; color: #c97d75; }
+        .period-label {
+            font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em;
+            text-transform: uppercase; margin-top: 1px; padding-left: 1px;
+        }
+        .period-label.morning { color: var(--morning-label); }
+        .period-label.afternoon { color: var(--afternoon-label); }
+        .event-slots { display: flex; flex-direction: column; gap: 2px; min-height: 20px; }
+        .event-slot {
+            font-size: 0.73rem; padding: 3px 7px; border-radius: 4px; cursor: pointer;
+            transition: var(--transition); word-break: break-word; line-height: 1.35;
+            position: relative; min-height: 20px; border: 1px solid transparent;
+        }
+        .event-slot.filled { font-weight: 500; border: 1px solid rgba(0,0,0,0.06); }
+        .event-slot.filled:hover { filter: brightness(0.92); box-shadow: 0 1px 3px rgba(0,0,0,0.1); transform: translateY(-1px); }
+        .event-slot.empty {
+            color: #d5cfc7; border: 1px dashed #e8e3da; text-align: center;
+            font-size: 0.7rem; cursor: pointer; background: transparent;
+        }
+        .event-slot.empty:hover { border-color: #c5bdb3; color: #b0a89f; background: #fdfcf8; }
+
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(30,20,15,0.45);
+            z-index: 8000; display: flex; align-items: center; justify-content: center; animation: fadeIn 0.2s ease;
+        }
+        .modal {
+            background: #fffefb; border-radius: var(--radius); padding: 24px;
+            box-shadow: var(--shadow-lg); max-width: 440px; width: 90%; animation: popIn 0.25s ease;
+        }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes popIn { from { opacity: 0; transform: scale(0.9) translateY(20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .modal h3 { font-family: var(--font-serif); margin-bottom: 14px; font-size: 1.1rem; }
+        .modal .form-group { margin-bottom: 12px; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; margin-top: 8px; }
+        .modal-buttons button {
+            padding: 9px 18px; border-radius: 20px; border: 1.5px solid var(--border);
+            cursor: pointer; font-weight: 500; font-size: 0.88rem; transition: var(--transition); background: #fffefb;
+        }
+        .modal-buttons .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+        .modal-buttons .btn-delete { background: #c97d75; color: #fff; border-color: #c97d75; margin-right: auto; }
+
+        .toast-container { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+        .toast {
+            padding: 12px 20px; border-radius: 10px; background: #3e3640; color: #fff;
+            font-size: 0.88rem; font-weight: 500; box-shadow: 0 6px 20px rgba(0,0,0,0.2);
+            animation: toastIn 0.35s ease, toastOut 0.3s ease 2.8s forwards; max-width: 420px; pointer-events: auto;
+        }
+        .toast.warning { background: #e8a04c; }
+        .toast.error { background: #c97d75; }
+        .toast.success { background: #5b8c6b; }
+        @keyframes toastIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: translateX(0); } }
+        @keyframes toastOut { from { opacity: 1; transform: translateX(0); } to { opacity: 0; transform: translateX(40px); } }
+
+        @media (max-width: 960px) {
+            .calendar-grid { min-width: 750px; grid-template-columns: 42px repeat(7, 1fr); }
+            .day-cell { min-height: 145px; padding: 5px 4px; }
+            .event-slot { font-size: 0.68rem; padding: 2px 5px; }
+        }
+        @media (max-width: 600px) {
+            body { padding: 6px; }
+            .app-title { font-size: 1.1rem; }
+            .calendar-grid { min-width: 620px; grid-template-columns: 36px repeat(7, 1fr); }
+            .day-cell { min-height: 120px; padding: 3px 2px; }
+            .day-number { font-size: 0.75rem; width: 22px; height: 22px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header">
+            <div class="header-left">
+                <div class="logo-icon">📅</div>
+                <span class="app-title">YIF's  DAY</span>
+            </div>
+            <div class="header-center">
+                <button class="month-nav-btn" id="btnPrevMonth">◀</button>
+                <span class="month-display" id="monthDisplay">2026年7月</span>
+                <button class="month-nav-btn" id="btnNextMonth">▶</button>
+                <button class="today-btn" id="btnToday">今天</button>
+            </div>
+            <div class="header-right">
+                <button class="btn-danger" id="btnClearMonth">🗑 清除当月</button>
+                <button class="btn-batch-toggle" id="btnBatchToggle">＋ 批量输入</button>
+            </div>
+        </header>
+
+        <div class="batch-panel" id="batchPanel">
+            <h3>📋 批量输入事件</h3>
+            <div class="batch-form" id="batchForm">
+                <div class="form-group">
+                    <label>输入方式</label>
+                    <div class="mode-tabs" id="modeTabs">
+                        <button class="mode-tab active" data-mode="range">日期范围</button>
+                        <button class="mode-tab" data-mode="weekly">每周重复</button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>开始日期</label>
+                    <input type="date" id="batchStartDate">
+                </div>
+                <div class="form-group">
+                    <label>结束日期</label>
+                    <input type="date" id="batchEndDate">
+                </div>
+                <div class="form-group" id="weekdayGroup" style="display:none;">
+                    <label>选择周几</label>
+                    <div class="weekday-checkboxes" id="weekdayCheckboxes">
+                        <label><input type="checkbox" value="1"> 一</label>
+                        <label><input type="checkbox" value="2"> 二</label>
+                        <label><input type="checkbox" value="3"> 三</label>
+                        <label><input type="checkbox" value="4"> 四</label>
+                        <label><input type="checkbox" value="5"> 五</label>
+                        <label><input type="checkbox" value="6"> 六</label>
+                        <label><input type="checkbox" value="0"> 日</label>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>时段</label>
+                    <select id="batchPeriod">
+                        <option value="morning">上午 (最多2个)</option>
+                        <option value="afternoon">下午 (最多3个)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="timeSelectGroup">
+                    <label>时间段</label>
+                    <select id="batchTimePreset"></select>
+                    <div class="custom-time-input" id="customTimeGroup">
+                        <input type="text" id="batchCustomTime" placeholder="如：9:00-10:30" style="width:100%; margin-top:4px;">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>事件描述</label>
+                    <input type="text" id="batchDescription" placeholder="如：会议" style="min-width:160px;">
+                </div>
+                <div class="form-group">
+                    <label>字体颜色</label>
+                    <div class="color-presets" id="batchColorPresets"></div>
+                </div>
+                <div class="form-group">
+                    <label class="bold-check"><input type="checkbox" id="batchBold"> 字体加粗</label>
+                </div>
+                <button class="btn-submit-batch" id="btnSubmitBatch">✓ 批量添加</button>
+            </div>
+        </div>
+
+        <div class="calendar-wrapper">
+            <div class="calendar-grid" id="calendarGrid"></div>
+        </div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <div class="modal-overlay" id="modalOverlay" style="display:none;">
+        <div class="modal" id="modalContent">
+            <h3 id="modalTitle">编辑事件</h3>
+            <div class="form-group">
+                <label>时间段</label>
+                <input type="text" id="modalTimeRange" placeholder="如：10:00-12:00">
+            </div>
+            <div class="form-group">
+                <label>事件描述</label>
+                <input type="text" id="modalDescription" placeholder="如：会议">
+            </div>
+            <div class="form-group">
+                <label>时段</label>
+                <select id="modalPeriod">
+                    <option value="morning">上午</option>
+                    <option value="afternoon">下午</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>字体颜色</label>
+                <div class="color-presets" id="modalColorPresets"></div>
+            </div>
+            <div class="form-group">
+                <label class="bold-check"><input type="checkbox" id="modalBold"> 字体加粗</label>
+            </div>
+            <div class="modal-buttons">
+                <button class="btn-delete" id="modalDelete" style="display:none;">删除事件</button>
+                <button class="btn-cancel" id="modalCancel">取消</button>
+                <button class="btn-primary" id="modalConfirm">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            // 常量定义
+            const STORAGE_KEY = 'yif_calendar_events_v5';
+            const DAY_HEADERS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
+            const MORNING_MAX = 2;
+            const AFTERNOON_MAX = 3;
+            const COMMON_COLORS = ['#c0392b', '#2980b9', '#27ae60', '#8e44ad', '#e67e22', '#e91e63', '#00bcd4', '#3f51b5'];
+
+            // 时间段预设：上午6项(含自定义)，下午6项(5个预设+自定义)
+            const TIME_PRESETS = {
+                morning: ['9:00-10:30', '10:30-12:00', '10:40-12:10', '9:00-12:00', '10:00-12:00', '自定义'],
+                afternoon: ['13:40-15:40', '14:00-16:00', '14:00-15:30', '14:00-17:00', '16:00-17:30', '自定义']
+            };
+
+            let currentYear, currentMonth;
+            let batchMode = 'range';
+            let selectedBatchColor = COMMON_COLORS[0];
+            let editingEventInfo = null;
+
+            const now = new Date();
+            currentYear = now.getFullYear();
+            currentMonth = now.getMonth() + 1;
+
+            // DOM元素
+            const $calendarGrid = document.getElementById('calendarGrid');
+            const $monthDisplay = document.getElementById('monthDisplay');
+            const $batchPanel = document.getElementById('batchPanel');
+            const $btnBatchToggle = document.getElementById('btnBatchToggle');
+            const $modeTabs = document.getElementById('modeTabs');
+            const $weekdayGroup = document.getElementById('weekdayGroup');
+            const $toastContainer = document.getElementById('toastContainer');
+            const $modalOverlay = document.getElementById('modalOverlay');
+            const $modalDelete = document.getElementById('modalDelete');
+            const $batchPeriod = document.getElementById('batchPeriod');
+            const $batchTimePreset = document.getElementById('batchTimePreset');
+            const $customTimeGroup = document.getElementById('customTimeGroup');
+            const $batchCustomTime = document.getElementById('batchCustomTime');
+
+            // 工具函数
+            function getDateKey(y, m, d) {
+                return `${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            }
+
+            function loadAllEvents() {
+                try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; } catch(e) { return {}; }
+            }
+
+            function saveAllEvents(data) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) { showToast('存储空间不足', 'error'); }
+            }
+
+            function getDayEvents(dateKey) {
+                const all = loadAllEvents();
+                return all[dateKey] || { morning: [], afternoon: [] };
+            }
+
+            function setDayEvents(dateKey, events) {
+                const all = loadAllEvents();
+                if (events.morning.length === 0 && events.afternoon.length === 0) {
+                    delete all[dateKey];
+                } else {
+                    all[dateKey] = events;
+                }
+                saveAllEvents(all);
+            }
+
+            function clearDayEvents(dateKey) {
+                const all = loadAllEvents();
+                delete all[dateKey];
+                saveAllEvents(all);
+            }
+
+            function clearMonthEvents(year, month) {
+                const all = loadAllEvents();
+                const days = daysInMonth(year, month);
+                let removed = 0;
+                for (let d=1; d<=days; d++) {
+                    const key = getDateKey(year, month, d);
+                    if (all[key]) { delete all[key]; removed++; }
+                }
+                saveAllEvents(all);
+                return removed;
+            }
+
+            function daysInMonth(year, month) { return new Date(year, month, 0).getDate(); }
+            function getMonBasedDayOfWeek(year, month, day) {
+                return (new Date(year, month-1, day).getDay() + 6) % 7;
+            }
+
+            function showToast(msg, type='info') {
+                const t = document.createElement('div');
+                t.className = `toast ${type}`;
+                t.textContent = msg;
+                $toastContainer.appendChild(t);
+                setTimeout(() => { if(t.parentNode) t.remove(); }, 3200);
+            }
+
+            function getUsedColorsInMonth(year, month) {
+                const all = loadAllEvents();
+                const used = new Set();
+                for (let d=1; d<=daysInMonth(year, month); d++) {
+                    const key = getDateKey(year, month, d);
+                    const ev = all[key];
+                    if (!ev) continue;
+                    [...ev.morning, ...ev.afternoon].forEach(e => used.add(e.color));
+                }
+                return used;
+            }
+
+            function pickDefaultColor(year, month) {
+                const used = getUsedColorsInMonth(year, month);
+                for (const c of COMMON_COLORS) if (!used.has(c)) return c;
+                return COMMON_COLORS[Math.floor(Math.random() * COMMON_COLORS.length)];
+            }
+
+            function buildColorDots(selected, containerId, onChange) {
+                const container = document.getElementById(containerId);
+                if (!container) return;
+                container.innerHTML = '';
+                COMMON_COLORS.forEach(color => {
+                    const dot = document.createElement('span');
+                    dot.className = 'color-dot';
+                    dot.style.backgroundColor = color;
+                    dot.setAttribute('data-color', color);
+                    if (color === selected) dot.classList.add('selected');
+                    dot.addEventListener('click', () => {
+                        container.querySelectorAll('.color-dot').forEach(d => d.classList.remove('selected'));
+                        dot.classList.add('selected');
+                        if (onChange) onChange(color);
+                    });
+                    container.appendChild(dot);
+                });
+            }
+
+            // 更新时间段下拉选项
+            function populateTimePresets(period) {
+                const presets = TIME_PRESETS[period] || TIME_PRESETS.morning;
+                $batchTimePreset.innerHTML = '';
+                presets.forEach((time, idx) => {
+                    const option = document.createElement('option');
+                    option.value = time;
+                    option.textContent = time;
+                    if (idx === 0) option.selected = true;
+                    $batchTimePreset.appendChild(option);
+                });
+                handleTimePresetChange();
+            }
+
+            function handleTimePresetChange() {
+                if ($batchTimePreset.value === '自定义') {
+                    $customTimeGroup.classList.add('visible');
+                } else {
+                    $customTimeGroup.classList.remove('visible');
+                }
+            }
+
+            function getSelectedTimeRange() {
+                if ($batchTimePreset.value === '自定义') {
+                    return $batchCustomTime.value.trim();
+                }
+                return $batchTimePreset.value;
+            }
+
+            // 事件编辑模态框
+            function openEventModal(dateKey, period, index, eventData) {
+                editingEventInfo = { dateKey, period, index, event: eventData };
+                const isEdit = !!eventData;
+                document.getElementById('modalTitle').textContent = isEdit ? '编辑事件' : '添加事件';
+                document.getElementById('modalTimeRange').value = eventData ? eventData.text.split(' ')[0] : '';
+                document.getElementById('modalDescription').value = eventData ? eventData.text.substring(eventData.text.indexOf(' ')+1) : '';
+                document.getElementById('modalPeriod').value = period;
+                const color = eventData ? eventData.color : pickDefaultColor(currentYear, currentMonth);
+                document.getElementById('modalBold').checked = eventData ? eventData.bold : false;
+                buildColorDots(color, 'modalColorPresets', (c) => { window.__modalSelectedColor = c; });
+                window.__modalSelectedColor = color;
+                $modalDelete.style.display = isEdit ? 'inline-block' : 'none';
+                $modalOverlay.style.display = 'flex';
+            }
+
+            function closeModal() {
+                $modalOverlay.style.display = 'none';
+                editingEventInfo = null;
+            }
+
+            function handleModalSave() {
+                if (!editingEventInfo) return;
+                const timeRange = document.getElementById('modalTimeRange').value.trim();
+                const description = document.getElementById('modalDescription').value.trim();
+                const newPeriod = document.getElementById('modalPeriod').value;
+                const color = window.__modalSelectedColor || COMMON_COLORS[0];
+                const bold = document.getElementById('modalBold').checked;
+                if (!timeRange || !description) { showToast('请填写完整信息', 'warning'); return; }
+                const newText = timeRange + ' ' + description;
+                const { dateKey, period: oldPeriod, index, event } = editingEventInfo;
+                const allEvents = loadAllEvents();
+                const dayEvents = allEvents[dateKey] || { morning: [], afternoon: [] };
+                if (event && oldPeriod && index !== undefined && dayEvents[oldPeriod] && dayEvents[oldPeriod][index]) {
+                    dayEvents[oldPeriod].splice(index, 1);
+                }
+                const targetArr = dayEvents[newPeriod] || [];
+                const maxSlots = newPeriod === 'morning' ? MORNING_MAX : AFTERNOON_MAX;
+                if (targetArr.length >= maxSlots) {
+                    if (event && oldPeriod && index !== undefined) {
+                        if (!dayEvents[oldPeriod]) dayEvents[oldPeriod] = [];
+                        dayEvents[oldPeriod].splice(index, 0, event);
+                    }
+                    allEvents[dateKey] = dayEvents;
+                    saveAllEvents(allEvents);
+                    renderCalendar();
+                    showToast(`❌ ${newPeriod==='morning'?'上午':'下午'}已满，无法保存`, 'error');
+                    closeModal();
+                    return;
+                }
+                if (!dayEvents[newPeriod]) dayEvents[newPeriod] = [];
+                dayEvents[newPeriod].push({ text: newText, color, bold, batchId: event ? event.batchId : ('single_'+Date.now()) });
+                allEvents[dateKey] = dayEvents;
+                saveAllEvents(allEvents);
+                renderCalendar();
+                showToast('✅ 事件已保存', 'success');
+                closeModal();
+            }
+
+            function handleModalDelete() {
+                if (!editingEventInfo) return;
+                const { dateKey, period, index, event } = editingEventInfo;
+                if (!event || !confirm(`确定删除 "${event.text}" 吗？`)) return;
+                const allEvents = loadAllEvents();
+                const dayEvents = allEvents[dateKey];
+                if (dayEvents && dayEvents[period] && dayEvents[period][index]) {
+                    dayEvents[period].splice(index, 1);
+                    if (dayEvents.morning.length === 0 && dayEvents.afternoon.length === 0) delete allEvents[dateKey];
+                    else allEvents[dateKey] = dayEvents;
+                    saveAllEvents(allEvents);
+                    renderCalendar();
+                    showToast('事件已删除', 'success');
+                }
+                closeModal();
+            }
+
+            document.getElementById('modalConfirm').addEventListener('click', handleModalSave);
+            document.getElementById('modalCancel').addEventListener('click', closeModal);
+            $modalDelete.addEventListener('click', handleModalDelete);
+            $modalOverlay.addEventListener('click', (e) => { if(e.target === $modalOverlay) closeModal(); });
+            document.addEventListener('keydown', (e) => { if(e.key === 'Escape' && $modalOverlay.style.display === 'flex') closeModal(); });
+
+            // 计算某个日期所在周的周一日期
+            function getMondayOfDate(year, month, day) {
+                const d = new Date(year, month-1, day);
+                const jsDay = d.getDay();
+                const diff = (jsDay === 0 ? -6 : 1 - jsDay);
+                d.setDate(d.getDate() + diff);
+                return d;
+            }
+
+            // 获取当月第一周周一（包含1号的周一）
+            function getFirstMondayOfMonth(year, month) {
+                return getMondayOfDate(year, month, 1);
+            }
+
+            // 渲染日历
+            function renderCalendar() {
+                $calendarGrid.innerHTML = '';
+                const weekHeader = document.createElement('div');
+                weekHeader.className = 'day-header';
+                weekHeader.textContent = '周';
+                $calendarGrid.appendChild(weekHeader);
+                DAY_HEADERS.forEach((h, i) => {
+                    const dh = document.createElement('div');
+                    dh.className = 'day-header' + (i>=5 ? ' weekend' : '');
+                    dh.textContent = h;
+                    $calendarGrid.appendChild(dh);
+                });
+
+                const firstDayMon = getMonBasedDayOfWeek(currentYear, currentMonth, 1);
+                const totalDays = daysInMonth(currentYear, currentMonth);
+                const prevMonthDays = daysInMonth(currentYear, currentMonth-1===0?12:currentMonth-1);
+                const prevMonth = currentMonth-1===0?12:currentMonth-1;
+                const prevMonthYear = currentMonth-1===0?currentYear-1:currentYear;
+                const nextMonth = currentMonth+1===13?1:currentMonth+1;
+                const nextMonthYear = currentMonth+1===13?currentYear+1:currentYear;
+                const totalCells = Math.ceil((firstDayMon + totalDays) / 7) * 7;
+                const allEvents = loadAllEvents();
+                const today = new Date();
+                const todayKey = getDateKey(today.getFullYear(), today.getMonth()+1, today.getDate());
+                const firstMonday = getFirstMondayOfMonth(currentYear, currentMonth);
+
+                for (let cellIdx=0; cellIdx<totalCells; cellIdx++) {
+                    if (cellIdx % 7 === 0) {
+                        // 计算该行第一个单元格的日期
+                        let rowFirstDayNum, rowFirstYear, rowFirstMonth;
+                        if (cellIdx < firstDayMon) {
+                            rowFirstDayNum = prevMonthDays - (firstDayMon - cellIdx - 1);
+                            rowFirstYear = prevMonthYear; rowFirstMonth = prevMonth;
+                        } else if (cellIdx - firstDayMon >= totalDays) {
+                            rowFirstDayNum = cellIdx - firstDayMon - totalDays + 1;
+                            rowFirstYear = nextMonthYear; rowFirstMonth = nextMonth;
+                        } else {
+                            rowFirstDayNum = cellIdx - firstDayMon + 1;
+                            rowFirstYear = currentYear; rowFirstMonth = currentMonth;
+                        }
+
+                        let weekLabel = '';
+                        // 判断该行是否包含当月日期
+                        const rowHasCurrentMonth = (rowFirstYear === currentYear && rowFirstMonth === currentMonth) ||
+                            (Array.from({length:7}, (_,i) => cellIdx+i).some(idx => {
+                                if (idx >= totalCells) return false;
+                                let y, m;
+                                if (idx < firstDayMon) { y = prevMonthYear; m = prevMonth; }
+                                else if (idx - firstDayMon >= totalDays) { y = nextMonthYear; m = nextMonth; }
+                                else { y = currentYear; m = currentMonth; }
+                                return y === currentYear && m === currentMonth;
+                            }));
+
+                        if (rowHasCurrentMonth) {
+                            // 找该行第一个当月日期
+                            let firstCurrentDay = null;
+                            for (let i=0; i<7; i++) {
+                                const idx = cellIdx + i;
+                                if (idx >= totalCells) break;
+                                let y, m, d;
+                                if (idx < firstDayMon) {
+                                    d = prevMonthDays - (firstDayMon - idx - 1);
+                                    y = prevMonthYear; m = prevMonth;
+                                } else if (idx - firstDayMon >= totalDays) {
+                                    d = idx - firstDayMon - totalDays + 1;
+                                    y = nextMonthYear; m = nextMonth;
+                                } else {
+                                    d = idx - firstDayMon + 1;
+                                    y = currentYear; m = currentMonth;
+                                }
+                                if (y === currentYear && m === currentMonth) {
+                                    firstCurrentDay = { y, m, d };
+                                    break;
+                                }
+                            }
+                            if (firstCurrentDay) {
+                                const thisMonday = getMondayOfDate(firstCurrentDay.y, firstCurrentDay.m, firstCurrentDay.d);
+                                const diffDays = Math.floor((thisMonday - firstMonday) / (1000 * 60 * 60 * 24));
+                                const weekNum = Math.floor(diffDays / 7) + 1;
+                                weekLabel = 'W' + weekNum;
+                            }
+                        }
+
+                        const wc = document.createElement('div');
+                        wc.className = 'week-col';
+                        wc.textContent = weekLabel;
+                        if (!weekLabel) wc.style.color = 'transparent';
+                        $calendarGrid.appendChild(wc);
+                    }
+
+                    let dayNum, actualYear, actualMonth, isOtherMonth;
+                    if (cellIdx < firstDayMon) {
+                        dayNum = prevMonthDays - (firstDayMon - cellIdx - 1);
+                        actualYear = prevMonthYear; actualMonth = prevMonth; isOtherMonth = true;
+                    } else if (cellIdx - firstDayMon >= totalDays) {
+                        dayNum = cellIdx - firstDayMon - totalDays + 1;
+                        actualYear = nextMonthYear; actualMonth = nextMonth; isOtherMonth = true;
+                    } else {
+                        dayNum = cellIdx - firstDayMon + 1;
+                        actualYear = currentYear; actualMonth = currentMonth; isOtherMonth = false;
+                    }
+                    const dateKey = getDateKey(actualYear, actualMonth, dayNum);
+                    const isToday = dateKey === todayKey;
+                    const dayEvents = allEvents[dateKey] || { morning: [], afternoon: [] };
+
+                    const cell = document.createElement('div');
+                    cell.className = 'day-cell';
+                    if (isOtherMonth) cell.classList.add('other-month');
+                    if (isToday) cell.classList.add('today');
+                    const numberRow = document.createElement('div');
+                    numberRow.className = 'day-number-row';
+                    const numSpan = document.createElement('span');
+                    numSpan.className = 'day-number';
+                    numSpan.textContent = dayNum;
+                    numberRow.appendChild(numSpan);
+                    const clearBtn = document.createElement('button');
+                    clearBtn.className = 'day-clear-btn';
+                    clearBtn.textContent = '✕';
+                    clearBtn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        if(confirm(`确定清除 ${dateKey} 所有事件吗？`)) {
+                            clearDayEvents(dateKey);
+                            renderCalendar();
+                            showToast(`已清除 ${dateKey}`, 'success');
+                        }
+                    });
+                    numberRow.appendChild(clearBtn);
+                    cell.appendChild(numberRow);
+
+                    const addPeriod = (labelText, periodKey, maxSlots) => {
+                        const lbl = document.createElement('div');
+                        lbl.className = `period-label ${periodKey}`;
+                        lbl.textContent = labelText;
+                        cell.appendChild(lbl);
+                        const slots = document.createElement('div');
+                        slots.className = 'event-slots';
+                        for (let i=0; i<maxSlots; i++) {
+                            const ev = dayEvents[periodKey][i] || null;
+                            const slot = document.createElement('div');
+                            slot.className = 'event-slot';
+                            if (ev) {
+                                slot.classList.add('filled');
+                                slot.textContent = ev.text;
+                                slot.style.color = ev.color;
+                                slot.style.fontWeight = ev.bold ? 'bold' : 'normal';
+                                slot.style.backgroundColor = hexToRgba(ev.color, 0.08);
+                                slot.style.borderColor = hexToRgba(ev.color, 0.25);
+                                slot.addEventListener('click', (e) => {
+                                    e.stopPropagation();
+                                    openEventModal(dateKey, periodKey, i, ev);
+                                });
+                            } else if (!isOtherMonth) {
+                                slot.classList.add('empty');
+                                slot.textContent = '+';
+                                slot.addEventListener('click', (e) => {
+                                    e.stopPropagation();
+                                    openEventModal(dateKey, periodKey, null, null);
+                                });
+                            } else {
+                                slot.classList.add('empty');
+                                slot.textContent = '';
+                            }
+                            slots.appendChild(slot);
+                        }
+                        cell.appendChild(slots);
+                    };
+                    addPeriod('☀ 上午', 'morning', MORNING_MAX);
+                    addPeriod('🌤 下午', 'afternoon', AFTERNOON_MAX);
+                    $calendarGrid.appendChild(cell);
+                }
+                $monthDisplay.textContent = `${currentYear}年${currentMonth}月`;
+            }
+
+            function hexToRgba(hex, a) {
+                hex = hex.replace('#','');
+                if(hex.length===3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
+                const r=parseInt(hex.substring(0,2),16), g=parseInt(hex.substring(2,4),16), b=parseInt(hex.substring(4,6),16);
+                return `rgba(${r},${g},${b},${a})`;
+            }
+
+            // 批量输入逻辑
+            function refreshBatchDefaults() {
+                selectedBatchColor = pickDefaultColor(currentYear, currentMonth);
+                buildColorDots(selectedBatchColor, 'batchColorPresets', (c) => { selectedBatchColor = c; });
+                document.getElementById('batchBold').checked = false;
+                populateTimePresets($batchPeriod.value);
+            }
+
+            function handleBatchSubmit() {
+                const startVal = document.getElementById('batchStartDate').value;
+                const endVal = document.getElementById('batchEndDate').value;
+                const period = $batchPeriod.value;
+                const timeRange = getSelectedTimeRange();
+                const description = document.getElementById('batchDescription').value.trim();
+                const color = selectedBatchColor;
+                const bold = document.getElementById('batchBold').checked;
+
+                if (!startVal || !endVal) return showToast('请选择日期范围', 'warning');
+                if (!timeRange) return showToast('请选择或输入时间段', 'warning');
+                if (!description) return showToast('请填写事件描述', 'warning');
+
+                const start = new Date(startVal+'T00:00:00');
+                const end = new Date(endVal+'T00:00:00');
+                if (end < start) return showToast('结束日期不能早于开始日期', 'warning');
+
+                let selectedWeekdays = null;
+                if (batchMode === 'weekly') {
+                    const checked = document.querySelectorAll('#weekdayCheckboxes input:checked');
+                    selectedWeekdays = Array.from(checked).map(cb => parseInt(cb.value));
+                    if (selectedWeekdays.length === 0) return showToast('请选择至少一个周几', 'warning');
+                }
+
+                const eventText = timeRange + ' ' + description;
+                const allEvents = loadAllEvents();
+                const fullDates = [];
+                let added = 0;
+                const iter = new Date(start);
+                while (iter <= end) {
+                    const y = iter.getFullYear(), m = iter.getMonth()+1, d = iter.getDate();
+                    const monDay = (iter.getDay()+6)%7;
+                    if (batchMode === 'weekly' && !selectedWeekdays.includes(monDay)) {
+                        iter.setDate(iter.getDate()+1);
+                        continue;
+                    }
+                    const key = getDateKey(y, m, d);
+                    const dayEv = allEvents[key] || { morning: [], afternoon: [] };
+                    const arr = dayEv[period] || [];
+                    const max = period === 'morning' ? MORNING_MAX : AFTERNOON_MAX;
+                    if (arr.length >= max) {
+                        fullDates.push(key + ' ' + (period==='morning'?'上午':'下午'));
+                    } else {
+                        if (!dayEv[period]) dayEv[period] = [];
+                        dayEv[period].push({ text: eventText, color, bold, batchId: 'batch_'+Date.now() });
+                        allEvents[key] = dayEv;
+                        added++;
+                    }
+                    iter.setDate(iter.getDate()+1);
+                }
+                saveAllEvents(allEvents);
+                renderCalendar();
+                if (added > 0 && fullDates.length === 0) showToast(`✅ 成功添加 ${added} 个事件`, 'success');
+                else if (added > 0) showToast(`⚠️ 已添加 ${added} 个，${fullDates.length} 天已满跳过`, 'warning');
+                else showToast('❌ 所有目标日期均已满', 'error');
+                document.getElementById('batchDescription').value = '';
+            }
+
+            $batchPeriod.addEventListener('change', () => {
+                populateTimePresets($batchPeriod.value);
+            });
+
+            $batchTimePreset.addEventListener('change', handleTimePresetChange);
+
+            document.getElementById('btnSubmitBatch').addEventListener('click', handleBatchSubmit);
+
+            $modeTabs.addEventListener('click', (e) => {
+                if (e.target.classList.contains('mode-tab')) {
+                    $modeTabs.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+                    e.target.classList.add('active');
+                    batchMode = e.target.getAttribute('data-mode');
+                    $weekdayGroup.style.display = batchMode === 'weekly' ? 'flex' : 'none';
+                }
+            });
+
+            $btnBatchToggle.addEventListener('click', () => {
+                const visible = $batchPanel.classList.toggle('visible');
+                $btnBatchToggle.classList.toggle('active', visible);
+                $btnBatchToggle.textContent = visible ? '－ 收起面板' : '＋ 批量输入';
+                if (visible) {
+                    refreshBatchDefaults();
+                    const days = daysInMonth(currentYear, currentMonth);
+                    document.getElementById('batchStartDate').value = `${currentYear}-${String(currentMonth).padStart(2,'0')}-01`;
+                    document.getElementById('batchEndDate').value = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(days).padStart(2,'0')}`;
+                    $batchPanel.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            });
+
+            // 月份导航
+            document.getElementById('btnPrevMonth').addEventListener('click', () => {
+                if (currentMonth === 1) { currentMonth = 12; currentYear--; } else currentMonth--;
+                renderCalendar();
+            });
+            document.getElementById('btnNextMonth').addEventListener('click', () => {
+                if (currentMonth === 12) { currentMonth = 1; currentYear++; } else currentMonth++;
+                renderCalendar();
+            });
+            document.getElementById('btnToday').addEventListener('click', () => {
+                const t = new Date(); currentYear = t.getFullYear(); currentMonth = t.getMonth()+1;
+                renderCalendar(); showToast('已回到今天', 'info');
+            });
+            $monthDisplay.addEventListener('click', () => {
+                const t = new Date(); currentYear = t.getFullYear(); currentMonth = t.getMonth()+1;
+                renderCalendar();
+            });
+            document.getElementById('btnClearMonth').addEventListener('click', () => {
+                const label = `${currentYear}年${currentMonth}月`;
+                if (confirm(`⚠️ 确定清除【${label}】的所有事件吗？`)) {
+                    const removed = clearMonthEvents(currentYear, currentMonth);
+                    renderCalendar();
+                    showToast(removed ? `已清除${label}的${removed}天事件` : '当月无事件', 'success');
+                }
+            });
+
+            // 初始化
+            function init() {
+                renderCalendar();
+                const days = daysInMonth(currentYear, currentMonth);
+                document.getElementById('batchStartDate').value = `${currentYear}-${String(currentMonth).padStart(2,'0')}-01`;
+                document.getElementById('batchEndDate').value = `${currentYear}-${String(currentMonth).padStart(2,'0')}-${String(days).padStart(2,'0')}`;
+                populateTimePresets('morning');
+                buildColorDots(COMMON_COLORS[0], 'batchColorPresets', (c) => { selectedBatchColor = c; });
+                buildColorDots(COMMON_COLORS[0], 'modalColorPresets', (c) => { window.__modalSelectedColor = c; });
+                window.__modalSelectedColor = COMMON_COLORS[0];
+            }
+            init();
+        })();
+    </script>
+</body>
+</html>
